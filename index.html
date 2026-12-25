@@ -307,11 +307,25 @@ function showPrescriptions(items) {
     ? rx.authoredOn.slice(0, 10)
     : null
    );
-    addField("Prescribing physician",
-      rx.requester && rx.requester.display);
+    
+  var prescriber = rx.requester || {};
+  var pharmacy = dispense.performer || {};
 
-    addField("Pharmacy",
-      dispense.performer && dispense.performer.display);
+  addField("Prescribing physician",
+    prescriber.display);
+
+  addField("Prescriber reference",
+    prescriber.reference);
+
+  addField("Pharmacy name",
+    pharmacy.display);
+
+  addField("Pharmacy reference",
+    pharmacy.reference);
+
+  addField("Pharmacy telephone", "Not available");
+
+  addField("Pharmacy address", "Not available");
 
     addField("Controlled medication", "Unknown");
 

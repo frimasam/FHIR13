@@ -61,8 +61,28 @@
       <ul id="problems"></ul>
       <h2>Allergies</h2>
       <ul id="allergies"></ul>
-      <h2>My Prescriptions</h2>
-      <div id="medications"></div>
+      
+    <h2>My Prescriptions</h2>
+
+    <label for="rx-filter">Filter by prescription status:</label>
+
+    <select id="rx-filter">
+      <option value="all">All prescriptions</option>
+      <option value="active">Active</option>
+      <option value="completed">Completed</option>
+      <option value="stopped">Stopped</option>
+      <option value="on-hold">On hold</option>
+      <option value="cancelled">Cancelled</option>
+      <option value="draft">Draft</option>
+      <option value="entered-in-error">Entered in error</option>
+      <option value="unknown">Unknown</option>
+</select>
+
+<p id="rx-count"></p>
+
+<div id="medications"></div>
+
+      
       <h2>Immunizations</h2>
       <ul id="immunizations"></ul>
       <h2>Results</h2>
@@ -86,7 +106,12 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
-
+    document.getElementById("rx-filter")
+  .addEventListener("change", function () {
+    if (summary) {
+      showPrescriptions(summary.medications);
+    }
+  });
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
@@ -195,16 +220,31 @@ function search(client, type, patientId) {
       fillList("results", data.results, resultLine);
     }
     
+    
 function showPrescriptions(items) {
   var container = document.getElementById("medications");
   container.textContent = "";
 
-  if (!items.length) {
-    container.textContent = "No prescription records available.";
+  var selectedStatus =
+    document.getElementById("rx-filter").value;
+
+  var filteredItems = items.filter(function (rx) {
+    return selectedStatus === "all" ||
+      rx.status === selectedStatus;
+  });
+
+  document.getElementById("rx-count").textContent =
+    "Showing " + filteredItems.length +
+    " of " + items.length + " prescriptions";
+
+  if (!filteredItems.length) {
+    container.textContent = items.length
+      ? "No prescriptions match the selected status."
+      : "No prescription records available.";
     return;
   }
 
-  items.forEach(function (rx) {
+  filteredItems.forEach(function (rx) {
     var card = document.createElement("div");
     card.className = "rx-card";
 

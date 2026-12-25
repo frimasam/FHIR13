@@ -35,6 +35,14 @@
   margin: 6px 0;
   font-size: 0.95rem;
 }  
+  .rx-section-heading {
+  color: #123C50;
+  font-size: 0.95rem;
+  border-top: 1px solid #d1d5db;
+  padding-top: 12px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
   </style>
 </head>
 <body>
@@ -133,6 +141,170 @@
 
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
+    
+var oneRxContacts = new WeakMap();
+
+function formatContactAddress(address) {
+  if (!address) return null;
+
+  return address.text || [
+    ...(address.line || []),
+    address.city,
+    address.state,
+    address.postalCode,
+    address.country
+  ].filter(Boolean).join(", ") || null;
+}
+
+async function resolvePrescriptionContacts(client, medications) {
+  var cache = new Map();
+
+  async function resolveReference(ref, rx, allowedTypes) {
+    if (!ref || !ref.reference) {
+      return { resource: null, status: "Not recorded" };
+    }
+
+    var reference = ref.reference;
+
+    // Resolve contained resources without a network request.
+    if (reference.startsWith("#")) {
+      var contained = (rx.contained || []).find(function (r) {
+        return r.id === reference.slice(1) &&
+          allowedTypes.includes(r.resourceType);
+      });
+
+      return contained
+        ? { resource: contained, status: "Retrieved" }
+        : { resource: null, status: "Unable to resolve" };
+    }
+
+    // Restrict requests to supported relative FHIR references.
+    var match = reference.match(
+      /^([A-Za-z]+)\/([A-Za-z0-9.-]+)$/
+    );
+
+    if (!match || !allowedTypes.includes(match[1])) {
+      return {
+        resource: null,
+        status: "Unsupported reference"
+      };
+    }
+
+    if (!cache.has(reference)) {
+      cache.set(reference, (async function () {
+        try {
+          var resource = await client.request(reference);
+
+          if (!resource || resource.resourceType !== match[1]) {
+            return {
+              resource: null,
+              status: "Unable to resolve"
+            };
+          }
+
+          return {
+            resource: resource,
+            status: "Retrieved"
+          };
+
+        } catch (error) {
+          return {
+            resource: null,
+            status: "Unable to retrieve"
+          };
+        }
+      })());
+    }
+
+    return cache.get(reference);
+  }
+
+  for (var rx of medications) {
+    var prescriber = rx.requester || {};
+    var dispense = rx.dispenseRequest || {};
+    var pharmacy = dispense.performer || {};
+
+    var doctorResult = prescriber.display
+      ? { resource: null, status: "Display available" }
+      : await resolveReference(
+          prescriber, rx,
+          ["Practitioner", "PractitionerRole"]
+        );
+
+    var pharmacyResult = await resolveReference(
+      pharmacy, rx, ["Organization"]
+    );
+
+    var doctor = doctorResult.resource;
+    var doctorName = prescriber.display || null;
+
+    if (!doctorName && doctor) {
+      if (doctor.resourceType === "Practitioner") {
+        doctorName = formatName(doctor);
+      }
+
+      if (doctor.resourceType === "PractitionerRole") {
+        var roleReference = doctor.practitioner || {};
+
+        doctorName = roleReference.display || null;
+
+        if (!doctorName) {
+          var roleResult = await resolveReference(
+            roleReference, doctor, ["Practitioner"]
+          );
+
+          doctorName = roleResult.resource
+            ? formatName(roleResult.resource)
+            : roleResult.status;
+        }
+      }
+    }
+
+    var organization = pharmacyResult.resource;
+
+    var phone = organization
+      ? (organization.telecom || []).find(function (t) {
+          return t.system === "phone" && t.value;
+        })
+      : null;
+
+    var address = organization
+      ? (organization.address || [])[0]
+      : null;
+
+    oneRxContacts.set(rx, {
+      prescriberName:
+        doctorName || doctorResult.status,
+
+      prescriberReference:
+        prescriber.reference || null,
+
+      pharmacyName:
+        (organization && organization.name) ||
+        pharmacy.display ||
+        pharmacyResult.status,
+
+      pharmacyReference:
+        pharmacy.reference || null,
+
+      pharmacyPhone:
+        phone ? phone.value :
+        organization ? "Not recorded" :
+        pharmacyResult.status,
+
+      pharmacyAddress:
+        formatContactAddress(address) ||
+        (organization
+          ? "Not recorded"
+          : pharmacyResult.status),
+
+      pharmacyLookupStatus:
+        pharmacyResult.status
+    });
+  }
+
+  return medications;
+}
     function loadSummary(client) {
       var id = client.patient.id;
       return Promise.all([
@@ -151,10 +323,13 @@
           immunizations: rows[4],
           results: rows[5]
         };
+        return resolvePrescriptionContacts(
+        client, summary.medications
+        ).then(function () {
         return summary;
-      });
+        });
+     });
     }
-
     
 function search(client, type, patientId) {
   return client.request(
@@ -308,24 +483,39 @@ function showPrescriptions(items) {
     : null
    );
     
-  var prescriber = rx.requester || {};
-  var pharmacy = dispense.performer || {};
+    
+var contacts = oneRxContacts.get(rx) || {};
 
-  addField("Prescribing physician",
-    prescriber.display);
+function addSectionHeading(label) {
+  var heading = document.createElement("h4");
+  heading.className = "rx-section-heading";
+  heading.textContent = label;
+  card.appendChild(heading);
+}
 
-  addField("Prescriber reference",
-    prescriber.reference);
+  addSectionHeading("Prescriber Information");
 
-  addField("Pharmacy name",
-    pharmacy.display);
+    addField("Prescribing physician",
+      contacts.prescriberName);
 
-  addField("Pharmacy reference",
-    pharmacy.reference);
+    addField("Prescriber reference",
+      contacts.prescriberReference);
 
-  addField("Pharmacy telephone", "Not available");
+    addSectionHeading("Designated Pharmacy");
 
-  addField("Pharmacy address", "Not available");
+    addField("Pharmacy name",
+      contacts.pharmacyName);
+
+    addField("Pharmacy reference",
+      contacts.pharmacyReference);
+
+    addField("Pharmacy telephone",
+      contacts.pharmacyPhone);
+
+    addField("Pharmacy address",
+      contacts.pharmacyAddress);
+
+    addSectionHeading("Medication Safety");
 
     addField("Controlled medication", "Unknown");
 

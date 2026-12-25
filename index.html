@@ -130,13 +130,34 @@
       });
     }
 
-    function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
+    
+function search(client, type, patientId) {
+  return client.request(
+    type + "?patient=" +
+    encodeURIComponent(patientId) +
+    "&_count=100",
+    {
+      pageLimit: 0,
+      flat: true
     }
+  ).then(function (resources) {
+    if (!Array.isArray(resources)) {
+      throw new Error("Unexpected FHIR search response");
+    }
+
+    return resources.filter(function (resource) {
+      return resource && resource.resourceType === type;
+    });
+
+  }).catch(function (error) {
+    console.error("FHIR search failed:", type, error);
+
+    throw new Error(
+      "Unable to retrieve " + type +
+      " records. Please try again."
+    );
+  });
+}
 
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;

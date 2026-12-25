@@ -120,7 +120,7 @@ body {
   border-radius: 10px;
 }
 
-#rx-search, #rx-filter {
+#rx-search, #rx-filter, #controlled-filter {
   font: inherit;
   padding: 10px;
   border: 1px solid #94a3b8;
@@ -181,6 +181,23 @@ body {
   color: #991b1b;
 }
 
+.classification-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.safety-badge {
+  display: inline-block; margin: 4px 0 4px 8px; padding: 4px 10px;
+  border-radius: 20px; font-size: 0.8rem; font-weight: 600;
+}
+.safety-yes { background: #fee2e2; color: #991b1b; }
+.safety-no { background: #dbeafe; color: #1e40af; }
+.safety-unknown { background: #fef3c7; color: #78350f; }
+.rx-card summary .rx-status { margin-left: 8px; }
+.allergy-panel, .secondary-panel {
+  background: white; border: 1px solid #d1d5db;
+  padding: 16px; border-radius: 10px; margin: 12px 0;
+}
+.allergy-panel h2 { margin-top: 0; }
+.secondary-panel summary { font-weight: 700; color: #123C50; cursor: pointer; }
+.secondary-panel summary:focus-visible { outline: 2px solid #167B83; outline-offset: 4px; }
+.secondary-panel ul { margin-top: 10px; }
 @media (max-width: 650px) {
   body {
     padding: 12px;
@@ -250,12 +267,27 @@ body {
 
 </div>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      
-    <h2>My Prescriptions</h2>
+      <div class="allergy-panel">
+        <h2>Allergies and Intolerances</h2>
+        <ul id="allergies"></ul>
+      </div>
+
+      <h2>My Prescriptions</h2>
+      <div class="dashboard-grid classification-grid" aria-label="Controlled medication classification">
+        <div class="stat-card">
+          <span id="controlled-yes" class="stat-number">—</span>
+          <span class="stat-label">Controlled: Yes</span>
+        </div>
+        <div class="stat-card">
+          <span id="controlled-no" class="stat-number">—</span>
+          <span class="stat-label">Controlled: No</span>
+        </div>
+        <div class="stat-card">
+          <span id="controlled-unknown" class="stat-number">—</span>
+          <span class="stat-label">Controlled: Unknown</span>
+        </div>
+      </div>
+      <p class="muted">Demo classification uses a limited, reviewed RxNorm product list and U.S. DEA schedules. Controlled and unverified medications are excluded from OneRx transfer screening; transfers are not yet enabled.</p>
 
 
 <div class="rx-toolbar">
@@ -282,26 +314,42 @@ body {
     <option value="unknown">Unknown</option>
   </select>
 
+  <label for="controlled-filter">Controlled medication:</label>
+  <select id="controlled-filter">
+    <option value="all">All classifications</option>
+    <option value="yes">Yes — controlled</option>
+    <option value="no">No — noncontrolled</option>
+    <option value="unknown">Unknown — unverified</option>
+  </select>
+
 </div>
 
-<p id="rx-count"></p>
+<p id="rx-count" aria-live="polite"></p>
 
 <div id="medications"></div>
 
       
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <details class="secondary-panel">
+        <summary>Problems</summary>
+        <ul id="problems"></ul>
+      </details>
+      <details class="secondary-panel">
+        <summary>Immunizations</summary>
+        <ul id="immunizations"></ul>
+      </details>
+      <details class="secondary-panel">
+        <summary>Results</summary>
+        <ul id="results"></ul>
+      </details>
 
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+      <details class="secondary-panel">
+        <summary>SMART Health Link</summary>
+        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server. This shares a patient summary, not a prescription transfer. Use synthetic sandbox records only.</p>
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
-      </section>
+      </details>
 
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
@@ -325,6 +373,98 @@ document.getElementById("rx-search")
       showPrescriptions(summary.medications);
     }
   });
+    document.getElementById("controlled-filter")
+      .addEventListener("change", function () {
+        if (summary) showPrescriptions(summary.medications);
+      });
+
+    // M6: reviewed, intentionally limited product-level demo map.
+    // Jurisdiction: U.S. federal DEA schedules; not an exhaustive formulary or legal eligibility decision.
+    // Each RxCUI and schedule is from the corresponding DailyMed product label.
+    // Reviewed 2026-12-25. Do not infer classification from a drug name or a missing code.
+    // https://www.dea.gov/drug-information/drug-scheduling
+    // Source URL: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=<label ID>
+    var reviewedMedicationProducts = new Map([
+      ["310965",  { schedule: "None", label: "Ibuprofen 200 mg tablet", source: "159b68b7-54e5-4f83-b632-f49e7b4b14a5" }],
+      ["866412",  { schedule: "None", label: "Metoprolol succinate 100 mg extended-release tablet", source: "a46cbf09-20e3-4f0d-ab41-221f60fde068" }],
+      ["866514",  { schedule: "None", label: "Metoprolol tartrate 50 mg tablet", source: "59ed1885-cc00-5325-e063-6294a90a50c2" }],
+      ["866924",  { schedule: "None", label: "Metoprolol tartrate 25 mg tablet", source: "ab44f4c5-9497-4c92-8545-e4718ddb8f08" }],
+      ["308136",  { schedule: "None", label: "Amlodipine 2.5 mg tablet", source: "72dafc2f-5266-442b-914a-61d1ef1f7ab8" }],
+      ["861007",  { schedule: "None", label: "Metformin hydrochloride 500 mg tablet", source: "011de1a5-1ac0-4831-9e8d-26ec79ba2205" }],
+      ["861467",  { schedule: "II", label: "Meperidine hydrochloride 50 mg tablet", source: "fae5cc34-5917-4445-9516-25f97ffca8db" }],
+      ["861455",  { schedule: "II", label: "Meperidine hydrochloride 100 mg tablet", source: "fae5cc34-5917-4445-9516-25f97ffca8db" }],
+      ["835840",  { schedule: "III", label: "Testosterone cypionate 200 mg/mL injection", source: "ed65346b-31bc-f872-516d-78d5ab70229e" }],
+      ["308048",  { schedule: "IV", label: "Alprazolam 0.5 mg tablet", source: "b39e2bc8-b68f-0f4e-e053-2995a90a00fd" }],
+      ["835603",  { schedule: "IV", label: "Tramadol hydrochloride 50 mg tablet", source: "728157e2-d153-4ea0-81eb-36599dc7dfda" }],
+      ["483450",  { schedule: "V", label: "Pregabalin 75 mg capsule", source: "afc8c76e-9b21-7ddb-e053-2a95a90ad736" }]
+    ]);
+
+    // Read code from R4 medication[x]. Only contained Medication references can
+    // be resolved without changing SMART scopes or adding network requests.
+    function medicationConcept(rx) {
+      if (rx.medicationCodeableConcept && !rx.medicationReference) {
+        return rx.medicationCodeableConcept;
+      }
+      if (rx.medicationCodeableConcept) return null;
+      var ref = rx.medicationReference && rx.medicationReference.reference;
+      if (typeof ref !== "string" || !ref.startsWith("#")) return null;
+      var matches = (rx.contained || []).filter(function (item) {
+        return item.resourceType === "Medication" && item.id === ref.slice(1);
+      });
+      return matches.length === 1 ? matches[0].code : null;
+    }
+
+    function classifyMedication(rx) {
+      var concept = medicationConcept(rx);
+      var codings = concept && Array.isArray(concept.coding) ? concept.coding : [];
+      var rxNorm = codings.filter(function (coding) {
+        return coding && coding.system === "http://www.nlm.nih.gov/research/umls/rxnorm";
+      });
+      var codes = Array.from(new Set(rxNorm.map(function (coding) { return coding.code; })));
+      var validCodes = codes.filter(function (code) {
+        return typeof code === "string" && /^[0-9]+$/.test(code);
+      });
+      var result = {
+        classification: "unknown",
+        schedule: "Unverified",
+        codes: validCodes,
+        reason: "No single reviewed RxNorm product code is available.",
+        product: null,
+        source: null
+      };
+
+      if (codes.length !== 1 || validCodes.length !== 1) return result;
+      var product = reviewedMedicationProducts.get(validCodes[0]);
+      if (!product) {
+        result.reason = "RxNorm product is outside the reviewed demo list.";
+        return result;
+      }
+      result.classification = product.schedule === "None" ? "no" : "yes";
+      result.schedule = product.schedule;
+      result.reason = "Exact RxNorm product match in reviewed U.S. demo list.";
+      result.product = product.label;
+      result.source = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + product.source;
+      return result;
+    }
+
+    // Initial screening only. M7 must add pharmacy verification, authorization,
+    // validity, remaining refills, and transaction/workflow controls.
+    function screenTransfer(rx, classification) {
+      if (classification.classification === "yes") {
+        return { blocked: true, reason: "Blocked — controlled medication (OneRx policy)." };
+      }
+      if (classification.classification !== "no") {
+        return { blocked: true, reason: "Blocked — controlled status is unverified." };
+      }
+      if (rx.status !== "active" || rx.intent !== "order") {
+        return { blocked: true, reason: "Blocked — not a confirmed active prescription order." };
+      }
+      return {
+        blocked: false,
+        reason: "Passes initial classification and status checks only — pharmacy review required. Transfer is not enabled."
+      };
+    }
+
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
@@ -628,6 +768,16 @@ document.getElementById("completed-rx")
 document.getElementById("other-rx")
   .textContent = total - active - completed;
 
+var classifiedItems = items.map(function (rx) {
+  return { rx: rx, classification: classifyMedication(rx) };
+});
+var counts = { yes: 0, no: 0, unknown: 0 };
+classifiedItems.forEach(function (item) { counts[item.classification.classification]++; });
+Object.keys(counts).forEach(function (key) {
+  document.getElementById("controlled-" + key).textContent = counts[key];
+});
+
+var selectedClassification = document.getElementById("controlled-filter").value;
 var selectedStatus =
   document.getElementById("rx-filter").value;
 
@@ -635,18 +785,21 @@ var searchTerm =
   document.getElementById("rx-search")
     .value.trim().toLowerCase();
 
-var filteredItems = items.filter(function (rx) {
+var filteredItems = classifiedItems.filter(function (item) {
+  var rx = item.rx;
 
   var matchesStatus =
     selectedStatus === "all" ||
-    rx.status === selectedStatus;
+    (rx.status || "unknown") === selectedStatus;
 
   var matchesSearch =
     String(medicationName(rx) || "")
       .toLowerCase()
       .includes(searchTerm);
 
-  return matchesStatus && matchesSearch;
+  var matchesClassification = selectedClassification === "all" ||
+    item.classification.classification === selectedClassification;
+  return matchesStatus && matchesSearch && matchesClassification;
 });
   document.getElementById("rx-count").textContent =
     "Showing " + filteredItems.length +
@@ -654,13 +807,15 @@ var filteredItems = items.filter(function (rx) {
 
   if (!filteredItems.length) {
     container.textContent = items.length
-      ? "No prescriptions match your search or status filter."
+      ? "No prescriptions match the selected search and filters."
       : "No prescription records available.";
     return;
   }
 
   
-filteredItems.forEach(function (rx) {
+filteredItems.forEach(function (item) {
+  var rx = item.rx;
+  var classification = item.classification;
 
   var wrapper = document.createElement("details");
   wrapper.className = "rx-card";
@@ -682,7 +837,13 @@ filteredItems.forEach(function (rx) {
     status.charAt(0).toUpperCase() +
     status.slice(1);
 
-  wrapper.appendChild(statusLabel);
+  heading.appendChild(statusLabel);
+
+  var safetyLabel = document.createElement("span");
+  safetyLabel.className = "safety-badge safety-" + classification.classification;
+  safetyLabel.textContent = "Controlled: " +
+    ({ yes: "Yes", no: "No", unknown: "Unknown" })[classification.classification];
+  heading.appendChild(safetyLabel);
 
   var card = document.createElement("div");
   card.className = "rx-details";
@@ -779,7 +940,23 @@ function addSectionHeading(label) {
 
     addSectionHeading("Medication Safety");
 
-    addField("Controlled medication", "Unknown");
+    addField("Controlled medication",
+      ({ yes: "Yes", no: "No", unknown: "Unknown" })[classification.classification]);
+    addField("U.S. DEA schedule", classification.schedule);
+    addField("RxNorm code(s)", classification.codes.join(", "));
+    addField("Reviewed product", classification.product);
+    addField("Classification details", classification.reason);
+    if (classification.source) {
+      var sourceLine = document.createElement("p");
+      var sourceLink = document.createElement("a");
+      sourceLink.href = classification.source;
+      sourceLink.target = "_blank";
+      sourceLink.rel = "noopener noreferrer";
+      sourceLink.textContent = "Reviewed product label (DailyMed)";
+      sourceLine.appendChild(sourceLink);
+      card.appendChild(sourceLine);
+    }
+    addField("Transfer screening", screenTransfer(rx, classification).reason);
 
     container.appendChild(wrapper);
   });
@@ -790,7 +967,9 @@ function addSectionHeading(label) {
       list.textContent = "";
       if (!items.length) {
         var empty = document.createElement("li");
-        empty.textContent = "None recorded";
+        empty.textContent = id === "allergies"
+          ? "No allergy records returned (not confirmation of no allergies)."
+          : "No records returned.";
         list.appendChild(empty);
         return;
       }
@@ -923,7 +1102,7 @@ function addSectionHeading(label) {
     }
 
     function medicationName(resource) {
-      return codeText(resource.medicationCodeableConcept)
+      return codeText(medicationConcept(resource))
         || (resource.medicationReference && resource.medicationReference.display)
         || "Medication";
     }

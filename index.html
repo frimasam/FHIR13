@@ -111,26 +111,41 @@ body {
 }
 
 .rx-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
   background: white;
   padding: 16px;
   border-radius: 10px;
 }
 
+.rx-filter-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rx-filter-field label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+}
+
 #rx-search, #rx-filter, #controlled-filter {
   font: inherit;
-  padding: 10px;
+  padding: 8px 10px;
   border: 1px solid #94a3b8;
   border-radius: 6px;
   background: white;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
 }
 
-#rx-search {
-  flex: 1;
-  min-width: 180px;
+#rx-search:focus-visible, #rx-filter:focus-visible, #controlled-filter:focus-visible {
+  outline: 2px solid #167B83;
+  outline-offset: 2px;
 }
 
 .rx-card {
@@ -208,13 +223,8 @@ body {
   }
 
   .rx-toolbar {
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
-  }
-
-  #rx-search {
-    width: 100%;
-    min-width: 0;
   }
 }
   </style>
@@ -292,6 +302,7 @@ body {
 
 <div class="rx-toolbar">
 
+  <div class="rx-filter-field">
   <label for="rx-search">Medication search:</label>
 
   <input
@@ -299,7 +310,9 @@ body {
     id="rx-search"
     placeholder="Search medication name..."
   >
+  </div>
 
+  <div class="rx-filter-field">
   <label for="rx-filter">Prescription status:</label>
 
   <select id="rx-filter">
@@ -313,7 +326,9 @@ body {
     <option value="entered-in-error">Entered in error</option>
     <option value="unknown">Unknown</option>
   </select>
+  </div>
 
+  <div class="rx-filter-field">
   <label for="controlled-filter">Controlled medication:</label>
   <select id="controlled-filter">
     <option value="all">All classifications</option>
@@ -321,6 +336,7 @@ body {
     <option value="no">No — noncontrolled</option>
     <option value="unknown">Unknown — unverified</option>
   </select>
+  </div>
 
 </div>
 
@@ -396,7 +412,21 @@ document.getElementById("rx-search")
       ["835840",  { schedule: "III", label: "Testosterone cypionate 200 mg/mL injection", source: "ed65346b-31bc-f872-516d-78d5ab70229e" }],
       ["308048",  { schedule: "IV", label: "Alprazolam 0.5 mg tablet", source: "b39e2bc8-b68f-0f4e-e053-2995a90a00fd" }],
       ["835603",  { schedule: "IV", label: "Tramadol hydrochloride 50 mg tablet", source: "728157e2-d153-4ea0-81eb-36599dc7dfda" }],
-      ["483450",  { schedule: "V", label: "Pregabalin 75 mg capsule", source: "afc8c76e-9b21-7ddb-e053-2a95a90ad736" }]
+      ["483450",  { schedule: "V", label: "Pregabalin 75 mg capsule", source: "afc8c76e-9b21-7ddb-e053-2a95a90ad736" }],
+      // M6 coverage extension: exact products observed in the synthetic sandbox medication inventory.
+      ["314076", { schedule: "None", label: "Lisinopril 10 mg oral tablet", source: "b62815f3-77fc-4074-a28a-918ab5cc32db" }],
+      ["310798", { schedule: "None", label: "Hydrochlorothiazide 25 mg oral tablet", source: "8bc8d5e2-a974-64ed-e053-2a95a90a8340" }],
+      ["259255", { schedule: "None", label: "Atorvastatin 80 mg oral tablet", source: "5a7594ca-30be-4350-827f-ef745a2a7e18" }],
+      ["855812", { schedule: "None", label: "Prasugrel 10 mg oral tablet", source: "35aa7f3e-bbd8-4eae-b61f-29d1abca2224" }],
+      ["1804799", { schedule: "None", label: "Alteplase 100 mg injection", source: "c669f77c-fa48-478b-a14b-80b20a0139c2" }],
+      ["312961", { schedule: "None", label: "Simvastatin 20 mg oral tablet", source: "3f6fad0b-0278-433f-86db-761b673a5803" }],
+      ["243670", { schedule: "None", label: "Aspirin 81 mg oral tablet", source: "3a4aa3c7-b726-4303-8803-74196fa5637a" }],
+      ["309362", { schedule: "None", label: "Clopidogrel 75 mg oral tablet", source: "ab32a331-2cea-453b-bba1-5451d38edd73" }],
+      ["705129", { schedule: "None", label: "Nitroglycerin 0.4 mg/actuation mucosal spray", source: "fadd07b7-189b-4678-ad0f-bf1e4d3d1300" }],
+      ["245134", { schedule: "II", label: "Fentanyl 25 mcg/hour 72-hour transdermal system", source: "bf02ffd0-cc5d-446b-b648-378f6885052f" }],
+      ["313782", { schedule: "None", label: "Acetaminophen 325 mg oral tablet", source: "dce938f5-eeba-4a76-9261-2b1324c39a31" }],
+      ["995258", { schedule: "None", label: "Hydroxyzine hydrochloride 25 mg oral tablet", source: "534a6a49-23df-d65e-e063-6294a90a1a12" }],
+      ["849574", { schedule: "None", label: "Naproxen sodium 220 mg oral tablet", source: "2ee83008-c012-48d6-9479-65e7d6f50f4c" }]
     ]);
 
     // Read code from R4 medication[x]. Only contained Medication references can

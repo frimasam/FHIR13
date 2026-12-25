@@ -228,6 +228,22 @@ body {
 .transfer-checks input { margin-top: 3px; }
 .transfer-warning { background: #fef3c7; color: #78350f; border-radius: 6px; padding: 10px 12px; }
 .transfer-panel [hidden] { display: none !important; }
+.share-panel { background: white; border: 1px solid #d1d5db; padding: 18px; border-radius: 10px; margin: 18px 0; }
+.share-panel h2, .share-panel h3 { color: #123C50; margin: 0 0 8px; }
+.share-panel h3 { font-size: 1rem; margin-top: 14px; }
+.share-panel p { margin: 9px 0; }
+.share-panel [hidden] { display: none !important; }
+.share-candidates { max-height: 320px; overflow-y: auto; border: 1px solid #d1d5db; border-radius: 8px; padding: 4px 12px; }
+.share-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+.share-choice:last-child { border-bottom: 0; }
+.share-choice input { margin-top: 5px; flex-shrink: 0; }
+.share-choice small { display: block; margin-top: 4px; color: #475569; }
+.share-consent { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; }
+.share-consent input { margin-top: 4px; }
+.share-json { background: #f1f5f9; padding: 12px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px; overflow-y: auto; font-size: .8rem; }
+#share-link { min-height: 4.5rem; margin-top: 8px; padding: 10px; border: 1px solid #94a3b8; border-radius: 6px; overflow-wrap: anywhere; }
+#qr { max-width: 100%; overflow: auto; }
+.share-panel summary { color: #123C50; cursor: pointer; font-weight: 600; margin-top: 8px; }
 @media (max-width: 650px) { .transfer-fields { grid-template-columns: minmax(0, 1fr); } }
 .safety-badge {
   display: inline-block; margin: 4px 0 4px 8px; padding: 4px 10px;
@@ -269,7 +285,7 @@ body {
     </header>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Sign in as a sandbox patient to view prescriptions, simulate transfers, and create a synthetic medication-sharing SMART Health Link.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -425,14 +441,51 @@ body {
         <ul id="results"></ul>
       </details>
 
-      <details class="secondary-panel">
-        <summary>SMART Health Link</summary>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server. This shares a patient summary, not a prescription transfer. Use synthetic sandbox records only.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
-      </details>
+      <section id="share-panel" class="share-panel" aria-label="SMART Health Link">
+        <h2>SMART Health Link <span class="rx-status">Simulation</span></h2>
+        <p class="transfer-warning">Synthetic records only. Selected medication product codes and statuses will be copied into a new fictional FHIR document and encrypted before upload to the public SHL demo server. Never use real patient data. This is information sharing, not a prescription transfer.</p>
+        <p id="share-source" class="muted"></p>
+        <div id="share-controls" hidden>
+          <h3>Select medication products</h3>
+          <p class="muted">Select up to 10 reviewed product/status combinations. Repeated records are grouped; unverified products are omitted. Original identifiers, names, dates, doses, directions, pharmacy and prescriber information are not included.</p>
+          <div id="share-candidates" class="share-candidates" aria-label="Selectable medications"></div>
+          <div class="transfer-actions">
+            <button id="share-active" class="transfer-button secondary" type="button">Select active noncontrolled (up to 10)</button>
+            <button id="share-deselect" class="transfer-button secondary" type="button">Clear selection</button>
+          </div>
+          <p id="share-selection-count" aria-live="polite">No products selected.</p>
+          <div id="share-review" hidden>
+            <h3>Review before sharing</h3>
+            <ul id="share-review-list"></ul>
+            <p class="muted">The fictional document is a limited medication snapshot, not an International Patient Summary or valid prescription order.</p>
+            <details>
+              <summary>View FHIR R4 document that will be encrypted</summary>
+              <pre id="share-preview" class="share-json"></pre>
+            </details>
+            <label class="share-consent">
+              <input type="checkbox" id="share-confirm">
+              <span>I confirm that I am using synthetic data, have reviewed this snapshot, and agree to upload only this encrypted training document to the public demo server. Anyone with the generated link may be able to decrypt it.</span>
+            </label>
+          </div>
+          <div class="transfer-actions">
+            <button id="share" class="transfer-button" type="button" disabled>Create demo health link</button>
+          </div>
+        </div>
+        <p id="share-status" role="status" aria-live="polite" class="muted"></p>
+        <div id="share-output" hidden>
+          <h3>Generated demo link</h3>
+          <p class="muted">The link contains a decryption key. Do not publish it. It carries a 15-minute viewer expiration hint; server expiry and revocation are not verified. Clearing this display does not revoke a previously shared link.</p>
+          <p id="share-expiration"></p>
+          <div id="qr" role="img" aria-label="QR code for the synthetic SMART Health Link"></div>
+          <label for="share-link">Viewer URL</label>
+          <textarea id="share-link" readonly></textarea>
+          <div class="transfer-actions">
+            <a id="share-open" href="#" target="_blank" rel="noopener noreferrer">Open demo viewer</a>
+            <button id="share-copy" class="transfer-button secondary" type="button">Copy link</button>
+            <button id="share-clear" class="transfer-button secondary" type="button">Clear displayed link</button>
+          </div>
+        </div>
+      </section>
 
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
@@ -443,6 +496,14 @@ body {
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    // M8 local-only sharing state; no original clinical resources are exported.
+    var shareSandboxAllowed = false;
+    var shareCandidates = new Map();
+    var shareSelections = new Set();
+    var shareChecks = [];
+    var sharePreviewBundle = null;
+    var shareBusy = false;
+    var shareAbortController = null;
     
 document.getElementById("rx-search")
   .addEventListener("input", function () {
@@ -869,18 +930,56 @@ document.getElementById("rx-search")
       event.preventDefault();
       demoTransfers.length = 0;
       closeDemoTransferForm();
+      if (shareAbortController) shareAbortController.abort();
+      clearShareOutput();
+      shareSelections.clear();
+      sharePreviewBundle = null;
       sessionStorage.clear();
       location.href = "./";
     });
 
     document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
+      createHealthLink().catch(function (error) {
+        document.getElementById("share-status").textContent =
+          error && error.name === "AbortError" ? "Demo link request timed out or was cancelled." :
+          (error.message || "Could not create the demo health link.");
       });
     });
+    document.getElementById("share-confirm").addEventListener("change", updateShareButton);
+    document.getElementById("share-active").addEventListener("click", function () {
+      if (shareBusy) return;
+      shareSelections.clear();
+      shareCandidates.forEach(function (candidate, key) {
+        if (candidate.status === "active" && candidate.controlled === "no" && shareSelections.size < 10) {
+          shareSelections.add(key);
+        }
+      });
+      refreshSharePreview();
+    });
+    document.getElementById("share-deselect").addEventListener("click", function () {
+      if (shareBusy) return;
+      shareSelections.clear();
+      refreshSharePreview();
+    });
+    document.getElementById("share-clear").addEventListener("click", function () {
+      clearShareOutput();
+      document.getElementById("share-status").textContent = "Displayed link cleared locally. Previously shared copies are not revoked.";
+    });
+    document.getElementById("share-copy").addEventListener("click", async function () {
+      var url = document.getElementById("share-link").value;
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        document.getElementById("share-status").textContent = "Demo viewer URL copied. Treat it as a secret.";
+      } catch (error) {
+        document.getElementById("share-link").focus();
+        document.getElementById("share-link").select();
+        document.getElementById("share-status").textContent = "Select and copy the displayed URL manually.";
+      }
+    });
 
-    // The sandbox does not implement Patient/$summary. These reads are the
-    // sections of an International Patient Summary, scoped to the signed-in patient.
+    // Read the patient-scoped clinical sections for the dashboard.
+    // M8 does not upload a full patient summary or any original resource.
     
 var oneRxContacts = new WeakMap();
 
@@ -1046,6 +1145,13 @@ async function resolvePrescriptionContacts(client, medications) {
   return medications;
 }
     function loadSummary(client) {
+      // SMART launch remains read-only. Only this explicitly approved training issuer
+      // is eligible for sharing; no alternate issuer or user-supplied URL is trusted.
+      try {
+        var serverUrl = typeof client.getState === "function"
+          ? client.getState("serverUrl") : (client.state && client.state.serverUrl);
+        shareSandboxAllowed = approvedShareSandbox(serverUrl);
+      } catch (error) { shareSandboxAllowed = false; }
       var id = client.patient.id;
       return Promise.all([
         client.patient.read(),
@@ -1134,6 +1240,7 @@ function search(client, type, patientId) {
       showPrescriptions(data.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
+      renderShareSelection(data);
     }
     
     
@@ -1392,51 +1499,286 @@ function addSectionHeading(label) {
       });
     }
 
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
-    // then put that short manifest URL in the link. Spec:
+    // M8 SMART Health Link demonstration, based on the HL7 SHL v1.0.0 specification:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
-    async function createHealthLink(data) {
-      var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
-      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = ipsBundle(data);
-      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-      var key = base64url(keyBytes);
-      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
-        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
-        .encrypt(keyBytes);
+    // No existing Patient, MedicationRequest, IPS, Task, notes, dates or IDs are serialized.
+    // Only a manually reviewed, allowlisted product/status snapshot from the training sandbox
+    // is used to produce new fictional resources, with fresh UUIDs, in memory.
+    function approvedShareSandbox(serverUrl) {
+      try {
+        var url = new URL(serverUrl);
+        return url.origin === "https://launch.smarthealthit.org" &&
+          !url.username && !url.password && !url.search && !url.hash &&
+          /^\/v\/r4\/sim\/[A-Za-z0-9_-]+\/fhir\/?$/.test(url.pathname);
+      } catch (error) { return false; }
+    }
 
-      status.textContent = "Hosting the encrypted file…";
-      var created = await fetch("https://api.vaxx.link/api/shl", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}"
+    function collectShareCandidates(data) {
+      var output = new Map();
+      if (!data || !Array.isArray(data.medications)) return output;
+      data.medications.forEach(function (rx) {
+        if (!rx || rx.resourceType !== "MedicationRequest" ||
+            !["active", "completed"].includes(rx.status)) return;
+        var result = classifyMedication(rx);
+        if (result.classification === "unknown" || result.codes.length !== 1) return;
+        var code = result.codes[0];
+        var product = reviewedMedicationProducts.get(code);
+        if (!product) return;
+        var key = code + ":" + rx.status;
+        // Deliberately no rx object, source resource identifier or free text in output.
+        output.set(key, {
+          code: code, label: product.label, status: rx.status,
+          controlled: result.classification, schedule: product.schedule
+        });
       });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
-      var shl = await created.json();
-      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
-        method: "POST",
-        headers: {
-          "content-type": "application/fhir+json",
-          authorization: "Bearer " + shl.managementToken
-        },
+      return output;
+    }
+
+    function clearShareOutput() {
+      document.getElementById("share-output").hidden = true;
+      document.getElementById("share-link").value = "";
+      document.getElementById("share-open").href = "#";
+      document.getElementById("share-expiration").textContent = "";
+      var qr = document.getElementById("qr");
+      qr.textContent = "";
+      qr.style.display = "none";
+    }
+
+    function updateShareButton() {
+      document.getElementById("share").disabled = shareBusy || !shareSandboxAllowed ||
+        !sharePreviewBundle || !document.getElementById("share-confirm").checked;
+      document.getElementById("share-active").disabled = shareBusy || !shareSandboxAllowed;
+      document.getElementById("share-deselect").disabled = shareBusy || !shareSandboxAllowed;
+      document.getElementById("share-confirm").disabled = shareBusy || !shareSandboxAllowed;
+      shareChecks.forEach(function (item) {
+        item.control.disabled = shareBusy || !shareSandboxAllowed ||
+          (shareSelections.size >= 10 && !shareSelections.has(item.key));
+      });
+    }
+
+    function renderShareSelection(data) {
+      shareCandidates = shareSandboxAllowed ? collectShareCandidates(data) : new Map();
+      shareSelections.clear();
+      shareChecks = [];
+      var list = document.getElementById("share-candidates");
+      list.textContent = "";
+      document.getElementById("share-controls").hidden = !shareSandboxAllowed;
+      document.getElementById("share-source").textContent = shareSandboxAllowed
+        ? "Connected to the approved SMART R4 training sandbox. Only reviewed active or completed medication products are available below."
+        : "Demo link creation is disabled outside the approved SMART R4 training sandbox.";
+      if (shareSandboxAllowed && !shareCandidates.size) {
+        transferText(list, "p", "No reviewed medication products are available for sharing.", "muted");
+      }
+      shareCandidates.forEach(function (candidate, key) {
+        var label = document.createElement("label");
+        label.className = "share-choice";
+        var check = document.createElement("input");
+        check.type = "checkbox";
+        label.appendChild(check);
+        var info = document.createElement("div");
+        label.appendChild(info);
+        transferText(info, "strong", candidate.label);
+        transferText(info, "small", "Recorded status: " + candidate.status + " · RxNorm: " +
+          candidate.code + " · Controlled: " + (candidate.controlled === "yes" ? "Yes — " + candidate.schedule : "No"));
+        check.addEventListener("change", function () {
+          if (shareBusy) { check.checked = shareSelections.has(key); return; }
+          if (check.checked && shareSelections.size < 10) shareSelections.add(key);
+          else shareSelections.delete(key);
+          refreshSharePreview();
+        });
+        list.appendChild(label);
+        shareChecks.push({ key: key, control: check });
+      });
+      refreshSharePreview();
+    }
+
+    function refreshSharePreview() {
+      clearShareOutput();
+      document.getElementById("share-confirm").checked = false;
+      shareChecks.forEach(function (item) {
+        item.control.checked = shareSelections.has(item.key);
+      });
+      var list = document.getElementById("share-review-list");
+      list.textContent = "";
+      sharePreviewBundle = null;
+      var selected = Array.from(shareSelections).map(function (key) { return shareCandidates.get(key); }).filter(Boolean);
+      document.getElementById("share-selection-count").textContent =
+        selected.length + " of 10 maximum product/status entries selected.";
+      document.getElementById("share-review").hidden = !selected.length;
+      document.getElementById("share-preview").textContent = "";
+      document.getElementById("share-status").textContent = "";
+      if (shareSandboxAllowed && selected.length) {
+        try {
+          selected.forEach(function (candidate) {
+            transferText(list, "li", candidate.label + " — recorded status: " + candidate.status);
+          });
+          sharePreviewBundle = buildDemoMedicationBundle(selected);
+          document.getElementById("share-preview").textContent = JSON.stringify(sharePreviewBundle, null, 2);
+        } catch (error) {
+          document.getElementById("share-status").textContent = "Unable to build the synthetic preview.";
+        }
+      }
+      updateShareButton();
+    }
+
+    function buildDemoMedicationBundle(selected) {
+      if (!Array.isArray(selected) || selected.length < 1 || selected.length > 10) {
+        throw new Error("Select between 1 and 10 reviewed medication product/status entries.");
+      }
+      var now = new Date().toISOString(), seen = new Set();
+      var patient = {
+        resourceType: "Patient", id: crypto.randomUUID(),
+        name: [{ text: "Synthetic OneRx training subject" }]
+      };
+      var author = {
+        resourceType: "Organization", id: crypto.randomUUID(),
+        name: "OneRx training demonstration (fictional)"
+      };
+      function bundleEntry(resource) {
+        return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+      }
+      function reference(resource) { return { reference: "urn:uuid:" + resource.id }; }
+      function narrative(text) {
+        // Arguments are fixed strings defined in this function, never source data.
+        return { status: "generated", div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>' + text + '</p></div>' };
+      }
+      var meds = selected.map(function (selection) {
+        var product = selection && reviewedMedicationProducts.get(selection.code);
+        if (!product || !["active", "completed"].includes(selection.status)) {
+          throw new Error("An unreviewed product or status cannot be shared.");
+        }
+        var key = selection.code + ":" + selection.status;
+        if (seen.has(key)) throw new Error("Duplicate product/status selection.");
+        seen.add(key);
+        return {
+          resourceType: "MedicationRequest", id: crypto.randomUUID(),
+          status: selection.status,
+          // The snapshot is not authorized dispensing; intentionally not intent=order.
+          intent: "proposal", subject: reference(patient),
+          medicationCodeableConcept: {
+            coding: [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm",
+              code: selection.code, display: product.label }],
+            text: product.label
+          },
+          note: [{ text: "Fictional demonstration only. Status represents the selected sandbox record; this is not a prescription or transfer authorization." }]
+        };
+      });
+      var composition = {
+        resourceType: "Composition", id: crypto.randomUUID(), status: "final",
+        type: { text: "Synthetic medication snapshot" },
+        subject: reference(patient), date: now, author: [reference(author)],
+        title: "OneRx synthetic medication snapshot — not a prescription",
+        text: narrative("Training demonstration only. This document is not a complete patient summary, prescription order or transfer authorization."),
+        section: [{
+          title: "Selected medication products (training only)",
+          code: { coding: [{ system: "http://loinc.org", code: "10160-0", display: "History of medication use Narrative" }] },
+          text: narrative("Only reviewed product codes and recorded statuses are included. Original patient identifiers and dispensing instructions are excluded."),
+          entry: meds.map(reference)
+        }]
+      };
+      return {
+        resourceType: "Bundle",
+        id: crypto.randomUUID(),
+        identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() },
+        type: "document", timestamp: now,
+        entry: [bundleEntry(composition), bundleEntry(patient), bundleEntry(author)].concat(meds.map(bundleEntry))
+      };
+    }
+
+    // JWE compact serialization: direct symmetric encryption with A256GCM.
+    // New random 32-byte key and 12-byte nonce per link; protected header is authenticated.
+    async function encryptDemoBundle(bundle, keyBytes) {
+      if (!crypto.subtle || keyBytes.length !== 32) throw new Error("Browser encryption is unavailable.");
+      var enc = new TextEncoder();
+      var header = base64url(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" }));
+      var nonce = crypto.getRandomValues(new Uint8Array(12));
+      var key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+      var sealed = new Uint8Array(await crypto.subtle.encrypt({
+        name: "AES-GCM", iv: nonce, additionalData: enc.encode(header), tagLength: 128
+      }, key, enc.encode(JSON.stringify(bundle))));
+      var ciphertext = sealed.slice(0, -16);
+      var tag = sealed.slice(-16);
+      return [header, "", base64url(nonce), base64url(ciphertext), base64url(tag)].join(".");
+    }
+
+    async function publishDemoBundle(token, signal) {
+      // Reuse the starter project's public SHL demo API. No SMART credentials are
+      // forwarded. Only ciphertext is sent to the external host.
+      var endpoint = "https://api.vaxx.link/api/shl";
+      var created = await fetch(endpoint, {
+        method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+        redirect: "error", signal: signal,
+        headers: { "content-type": "application/json" }, body: "{}"
+      });
+      if (!created.ok) throw new Error("The public demo service could not create a link (" + created.status + ").");
+      var shl;
+      try { shl = await created.json(); } catch (error) {
+        throw new Error("The public demo service returned an invalid response.");
+      }
+      if (!shl || typeof shl.id !== "string" || !/^[A-Za-z0-9_-]{1,90}$/.test(shl.id) ||
+          typeof shl.managementToken !== "string" || !shl.managementToken ||
+          /[\r\n]/.test(shl.managementToken)) {
+        throw new Error("The public demo service did not return a usable link.");
+      }
+      var manifestUrl = endpoint + "/" + encodeURIComponent(shl.id);
+      if (manifestUrl.length > 128) throw new Error("The returned manifest URL is too long.");
+      var uploaded = await fetch(manifestUrl + "/file", {
+        method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+        redirect: "error", signal: signal,
+        headers: { "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken },
         body: token
       });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+      if (!uploaded.ok) throw new Error("The encrypted demo file could not be hosted (" + uploaded.status + ").");
+      return manifestUrl;
+    }
 
-      var payload = {
-        url: "https://api.vaxx.link/api/shl/" + shl.id,
-        key: key,
-        label: "International Patient Summary"
-      };
-      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
-      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
-
-      var box = document.getElementById("share-link");
-      box.hidden = false;
-      box.value = viewer;
-      await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
+    async function createHealthLink() {
+      if (shareBusy) return;
+      if (!shareSandboxAllowed || !sharePreviewBundle ||
+          !document.getElementById("share-confirm").checked) {
+        throw new Error("Review and confirm a synthetic medication snapshot before sharing.");
+      }
+      shareBusy = true;
+      updateShareButton();
+      clearShareOutput();
+      var status = document.getElementById("share-status");
+      var timeoutId;
+      var keyBytes;
+      try {
+        status.textContent = "Encrypting the reviewed synthetic snapshot locally…";
+        // Encrypt exactly the locally displayed preview, not the live FHIR record.
+        keyBytes = crypto.getRandomValues(new Uint8Array(32));
+        var token = await encryptDemoBundle(sharePreviewBundle, keyBytes);
+        shareAbortController = new AbortController();
+        timeoutId = setTimeout(function () { if (shareAbortController) shareAbortController.abort(); }, 25000);
+        status.textContent = "Uploading encrypted demo document…";
+        var manifestUrl = await publishDemoBundle(token, shareAbortController.signal);
+        var expiry = Math.floor(Date.now() / 1000) + 15 * 60;
+        var shlink = "shlink:/" + base64url(JSON.stringify({
+          url: manifestUrl, key: base64url(keyBytes), exp: expiry,
+          label: "OneRx synthetic medication snapshot"
+        }));
+        var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+        document.getElementById("share-link").value = viewer;
+        document.getElementById("share-open").href = viewer;
+        document.getElementById("share-expiration").textContent = "Viewer expiration hint: " + new Date(expiry * 1000).toLocaleString();
+        document.getElementById("share-output").hidden = false;
+        try {
+          drawQr(viewer);
+          status.textContent = "Encrypted demo document hosted. Open the viewer to validate retrieval and decryption.";
+        } catch (error) {
+          status.textContent = "Encrypted demo document hosted. QR rendering was unavailable; use the viewer URL.";
+        }
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (keyBytes) keyBytes.fill(0);
+        shareAbortController = null;
+        shareBusy = false;
+        // Explicit confirmation required for each new upload, even if selection is unchanged.
+        document.getElementById("share-confirm").checked = false;
+        updateShareButton();
+      }
     }
 
     function drawQr(text) {
@@ -1445,65 +1787,10 @@ function addSectionHeading(label) {
       holder.textContent = "";
       new QRCode(holder, {
         text: text,
-        width: 240,
-        height: 240,
+        width: 260,
+        height: 260,
         correctLevel: QRCode.CorrectLevel.L
       });
-    }
-
-    function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
-
-      var composition = {
-        resourceType: "Composition",
-        status: "final",
-        type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
-        date: new Date().toISOString(),
-        title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
-      };
-      entries.unshift(entry(composition));
-
-      return {
-        resourceType: "Bundle",
-        type: "document",
-        timestamp: new Date().toISOString(),
-        entry: entries
-      };
-    }
-
-    function entry(resource) {
-      if (!resource.id) resource.id = crypto.randomUUID();
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
-    }
-
-    function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
-      if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
-      }
-      return section;
-    }
-
-    function loinc(code, display) {
-      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
     }
 
     function codeText(codeable) {

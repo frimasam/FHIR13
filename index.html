@@ -197,6 +197,38 @@ body {
 }
 
 .classification-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.transfer-panel {
+  background: white; border: 1px solid #d1d5db;
+  border-radius: 10px; padding: 18px; margin: 18px 0;
+}
+.transfer-panel h2, .transfer-panel h3 { margin: 0 0 8px; color: #123C50; }
+.transfer-panel p { margin: 8px 0; }
+.transfer-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.transfer-fields label { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; min-width: 0; }
+.transfer-fields select {
+  width: 100%; min-width: 0; font: inherit; font-weight: 400;
+  border: 1px solid #94a3b8; height: 44px; padding: 8px;
+  border-radius: 6px; background: white; color: #1f2937;
+}
+.transfer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.transfer-button {
+  border: 1px solid #167B83; background: #167B83; color: white;
+  border-radius: 6px; font-size: .9rem; font-weight: 600; padding: 10px 12px; cursor: pointer;
+}
+.transfer-button.secondary { background: white; color: #123C50; border-color: #94a3b8; }
+.transfer-button:disabled { background: #e2e8f0; color: #475569; border-color: #cbd5e1; cursor: not-allowed; }
+.transfer-button:focus-visible { outline: 2px solid #167B83; outline-offset: 3px; }
+.transfer-form { margin: 14px 0; border-top: 1px solid #d1d5db; padding-top: 12px; }
+.transfer-record { margin: 12px 0; border: 1px solid #d1d5db; border-radius: 8px; padding: 14px; overflow-wrap: anywhere; }
+.transfer-record h3 { font-size: 1rem; }
+.transfer-record summary { cursor: pointer; font-weight: 600; }
+.transfer-record pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; background: #f1f5f9; border-radius: 6px; padding: 10px; }
+.transfer-checks { border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; }
+.transfer-checks label { display: flex; align-items: flex-start; gap: 8px; margin: 9px 0; }
+.transfer-checks input { margin-top: 3px; }
+.transfer-warning { background: #fef3c7; color: #78350f; border-radius: 6px; padding: 10px 12px; }
+.transfer-panel [hidden] { display: none !important; }
+@media (max-width: 650px) { .transfer-fields { grid-template-columns: minmax(0, 1fr); } }
 .safety-badge {
   display: inline-block; margin: 4px 0 4px 8px; padding: 4px 10px;
   border-radius: 20px; font-size: 0.8rem; font-weight: 600;
@@ -282,6 +314,41 @@ body {
         <ul id="allergies"></ul>
       </div>
 
+      <section id="transfer-panel" class="transfer-panel" aria-label="Demo prescription transfer requests">
+        <h2>Prescription Transfers <span class="rx-status">Simulation</span></h2>
+        <p class="transfer-warning">Training sandbox only. All pharmacy selections and workflow actions below are fictional. Nothing is sent to a pharmacy or written to the FHIR server. Requests are cleared on reload or sign-out.</p>
+        <p class="muted">Open an active, verified noncontrolled prescription below to start a demo request. Pharmacy verification is still required before a real transfer.</p>
+        <p id="transfer-message" role="status" aria-live="polite"></p>
+        <div id="transfer-form" class="transfer-form" hidden>
+          <h3>New demo request</h3>
+          <p id="transfer-medication"></p>
+          <p id="transfer-recorded-pharmacy" class="muted"></p>
+          <div class="transfer-fields">
+            <label>From — fictional pharmacy
+              <select id="transfer-from">
+                <option value="">Select source pharmacy</option>
+                <option value="demo-north">Demo North Pharmacy</option>
+                <option value="demo-central">Demo Central Pharmacy</option>
+                <option value="demo-west">Demo West Pharmacy</option>
+              </select>
+            </label>
+            <label>To — fictional pharmacy
+              <select id="transfer-to">
+                <option value="">Select receiving pharmacy</option>
+                <option value="demo-north">Demo North Pharmacy</option>
+                <option value="demo-central">Demo Central Pharmacy</option>
+                <option value="demo-west">Demo West Pharmacy</option>
+              </select>
+            </label>
+          </div>
+          <div class="transfer-actions">
+            <button id="transfer-submit" class="transfer-button" type="button">Create simulated request</button>
+            <button id="transfer-close" class="transfer-button secondary" type="button">Cancel draft</button>
+          </div>
+        </div>
+        <div id="transfer-list"></div>
+      </section>
+
       <h2>My Prescriptions</h2>
       <div class="dashboard-grid classification-grid" aria-label="Controlled medication classification">
         <div class="stat-card">
@@ -297,7 +364,7 @@ body {
           <span class="stat-label">Controlled: Unknown</span>
         </div>
       </div>
-      <p class="muted">Demo classification uses a limited, reviewed RxNorm product list and U.S. DEA schedules. Controlled and unverified medications are excluded from OneRx transfer screening; transfers are not yet enabled.</p>
+      <p class="muted">Demo classification uses a limited, reviewed RxNorm product list and U.S. DEA schedules. Controlled, unverified and non-active medications are excluded from OneRx demo transfer requests. No actual transfers are enabled.</p>
 
 
 <div class="rx-toolbar">
@@ -477,8 +544,8 @@ document.getElementById("rx-search")
       return result;
     }
 
-    // Initial screening only. M7 must add pharmacy verification, authorization,
-    // validity, remaining refills, and transaction/workflow controls.
+    // Initial screening only. Actual legal eligibility, validity and remaining
+    // dispensing authorization must be confirmed by the participating pharmacies.
     function screenTransfer(rx, classification) {
       if (classification.classification === "yes") {
         return { blocked: true, reason: "Blocked — controlled medication (OneRx policy)." };
@@ -491,9 +558,305 @@ document.getElementById("rx-search")
       }
       return {
         blocked: false,
-        reason: "Passes initial classification and status checks only — pharmacy review required. Transfer is not enabled."
+        reason: "Passes initial classification and status checks only — pharmacy review required. Transfer is not enabled outside the simulation."
       };
     }
+
+    // M7: in-memory, fictional pharmacy-to-pharmacy training workflow.
+    // No writes, no external communication, no localStorage, and no real pharmacy directory.
+    // The Task resource is an illustrative FHIR R4 proposal, never posted to any FHIR service.
+    var demoPharmacies = new Map([
+      ["demo-north", "Demo North Pharmacy"],
+      ["demo-central", "Demo Central Pharmacy"],
+      ["demo-west", "Demo West Pharmacy"]
+    ]);
+    var demoTransfers = [];
+    var demoTransferSequence = 0;
+    var selectedTransferRxId = null;
+    var terminalTransferStatuses = new Set(["completed", "rejected", "cancelled"]);
+    var transferTransitions = {
+      requested: ["received", "cancelled"],
+      received: ["accepted", "rejected", "cancelled"],
+      accepted: ["in-progress", "cancelled"],
+      "in-progress": ["completed", "cancelled"]
+    };
+    var transferStatusLabels = {
+      requested: "Requested", received: "Received — awaiting review",
+      accepted: "Accepted", rejected: "Rejected", cancelled: "Cancelled",
+      "in-progress": "In progress", completed: "Completed (simulation)"
+    };
+
+    function validFhirId(id) {
+      return typeof id === "string" && /^[A-Za-z0-9.-]{1,64}$/.test(id);
+    }
+
+    function findTransferRx(rxId) {
+      if (!summary || !Array.isArray(summary.medications) || !validFhirId(rxId)) return null;
+      var matches = summary.medications.filter(function (rx) {
+        return rx.resourceType === "MedicationRequest" && rx.id === rxId;
+      });
+      return matches.length === 1 ? matches[0] : null;
+    }
+
+    function recordedValidityBlock(rx) {
+      var period = rx.dispenseRequest && rx.dispenseRequest.validityPeriod;
+      if (!period) return null; // Missing validity is unverified, not permission to dispense.
+      var now = new Date();
+      // Compare date-only values using whole dates; compare complete timestamps as instants.
+      function compare(value) {
+        if (!value) return null;
+        if (typeof value !== "string") return NaN;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+          var t = Date.parse(value);
+          if (!Number.isFinite(t) || new Date(t).toISOString().slice(0,10) !== value) return NaN;
+          var today = now.toISOString().slice(0,10);
+          return value < today ? -1 : value > today ? 1 : 0;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return NaN;
+        var timestamp = Date.parse(value);
+        if (!Number.isFinite(timestamp)) return NaN;
+        return timestamp < now.getTime() ? -1 : timestamp > now.getTime() ? 1 : 0;
+      }
+      var start = compare(period.start), end = compare(period.end);
+      if (Number.isNaN(start) || Number.isNaN(end)) return "Recorded validity period cannot be interpreted.";
+      if (start === 1) return "Recorded prescription validity has not started.";
+      if (end === -1) return "Recorded prescription validity has ended.";
+      return null;
+    }
+
+    function demoRequestBlock(rx) {
+      if (!rx || !summary || !summary.patient || !validFhirId(summary.patient.id) ||
+          !validFhirId(rx.id) || findTransferRx(rx.id) !== rx) {
+        return "Prescription could not be uniquely verified in the signed-in sandbox record.";
+      }
+      var subject = rx.subject && rx.subject.reference;
+      // The FHIR search is patient-scoped; reject an explicit inconsistent subject.
+      if (typeof subject === "string") {
+        var patientPath = "Patient/" + summary.patient.id;
+        if (subject !== patientPath && !subject.endsWith("/" + patientPath)) {
+          return "Prescription subject does not match the signed-in sandbox patient.";
+        }
+      }
+      var screen = screenTransfer(rx, classifyMedication(rx));
+      if (screen.blocked) return screen.reason;
+      return recordedValidityBlock(rx);
+    }
+
+    function transferAlreadyExists(rxId) {
+      return demoTransfers.some(function (item) {
+        return item.rxId === rxId && !["rejected", "cancelled"].includes(item.task.status);
+      });
+    }
+
+    function demoPharmacyReference(id) {
+      return { identifier: { system: "urn:onerx:fictional-pharmacy", value: id },
+        display: demoPharmacies.get(id) + " (fictional)" };
+    }
+
+    function createDemoTransfer(rxId, sourceId, targetId) {
+      var rx = findTransferRx(rxId);
+      var blocked = demoRequestBlock(rx);
+      if (blocked) throw new Error(blocked);
+      if (!demoPharmacies.has(sourceId) || !demoPharmacies.has(targetId)) {
+        throw new Error("Select both fictional pharmacies.");
+      }
+      if (sourceId === targetId) throw new Error("Source and receiving pharmacies must be different.");
+      if (transferAlreadyExists(rxId)) throw new Error("A simulated request already exists for this prescription.");
+      var stamp = new Date().toISOString();
+      var id = "onerx-demo-" + (++demoTransferSequence);
+      var item = {
+        rxId: rxId,
+        medication: medicationName(rx),
+        source: sourceId,
+        target: targetId,
+        history: [{ status: "requested", at: stamp }],
+        verified: false,
+        task: {
+          resourceType: "Task",
+          id: id,
+          status: "requested",
+          intent: "proposal",
+          code: { text: "Simulated pharmacy-to-pharmacy prescription transfer request" },
+          description: "Training example only; never transmitted. Real pharmacists must independently verify all transfer requirements.",
+          focus: { reference: "MedicationRequest/" + rxId },
+          for: { reference: "Patient/" + summary.patient.id },
+          requester: { reference: "Patient/" + summary.patient.id },
+          owner: demoPharmacyReference(targetId),
+          authoredOn: stamp,
+          lastModified: stamp,
+          input: [
+            { type: { text: "Fictional source pharmacy" }, valueReference: demoPharmacyReference(sourceId) },
+            { type: { text: "Fictional receiving pharmacy" }, valueReference: demoPharmacyReference(targetId) }
+          ]
+        }
+      };
+      demoTransfers.push(item);
+      return item;
+    }
+
+    function transitionDemoTransfer(taskId, next, confirmations) {
+      var item = demoTransfers.find(function (entry) { return entry.task.id === taskId; });
+      if (!item) throw new Error("Demo request not found.");
+      var allowed = transferTransitions[item.task.status] || [];
+      if (!allowed.includes(next)) throw new Error("This simulated status transition is not permitted.");
+      if (!["rejected", "cancelled"].includes(next)) {
+        var rx = findTransferRx(item.rxId);
+        var blocked = demoRequestBlock(rx);
+        if (blocked) throw new Error(blocked);
+        if (next === "accepted") {
+          if (!Array.isArray(confirmations) || confirmations.length !== 3 ||
+              !confirmations.every(function (value) { return value === true; })) {
+            throw new Error("For the simulation, acknowledge all three fictional pharmacy checks before acceptance.");
+          }
+          item.verified = true;
+        }
+        if (["in-progress", "completed"].includes(next) && !item.verified) {
+          throw new Error("Simulated reviewer confirmation is required.");
+        }
+      }
+      var stamp = new Date().toISOString();
+      item.task.status = next;
+      item.task.lastModified = stamp;
+      item.task.statusReason = { text: "Simulation only — " + transferStatusLabels[next] };
+      item.history.push({ status: next, at: stamp });
+      return item;
+    }
+
+    function setTransferMessage(message) {
+      document.getElementById("transfer-message").textContent = message;
+    }
+
+    function closeDemoTransferForm() {
+      selectedTransferRxId = null;
+      document.getElementById("transfer-form").hidden = true;
+      document.getElementById("transfer-from").value = "";
+      document.getElementById("transfer-to").value = "";
+    }
+
+    function openDemoTransferForm(rx) {
+      var blocked = demoRequestBlock(rx);
+      if (blocked || transferAlreadyExists(rx.id)) {
+        setTransferMessage(blocked || "A simulated request already exists for this prescription.");
+        return;
+      }
+      selectedTransferRxId = rx.id;
+      document.getElementById("transfer-medication").textContent = "Prescription: " + medicationName(rx);
+      var contacts = oneRxContacts.get(rx) || {};
+      document.getElementById("transfer-recorded-pharmacy").textContent =
+        "Recorded designated pharmacy: " + (contacts.pharmacyName || "Not recorded") +
+        ". Demo choices do not replace or verify this FHIR record.";
+      document.getElementById("transfer-from").value = "";
+      document.getElementById("transfer-to").value = "";
+      document.getElementById("transfer-form").hidden = false;
+      setTransferMessage("Select different fictional source and receiving pharmacies.");
+      document.getElementById("transfer-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("transfer-from").focus();
+    }
+
+    function appendTransferButton(parent, label, handler, secondary) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.className = "transfer-button" + (secondary ? " secondary" : "");
+      button.addEventListener("click", handler);
+      parent.appendChild(button);
+      return button;
+    }
+
+    function transferText(parent, tag, text, className) {
+      var el = document.createElement(tag);
+      el.textContent = text;
+      if (className) el.className = className;
+      parent.appendChild(el);
+      return el;
+    }
+
+    function renderDemoTransfers() {
+      var list = document.getElementById("transfer-list");
+      list.textContent = "";
+      if (!demoTransfers.length) {
+        transferText(list, "p", "No simulated transfer requests yet.", "muted");
+        return;
+      }
+      demoTransfers.forEach(function (item) {
+        var record = document.createElement("article");
+        record.className = "transfer-record";
+        list.appendChild(record);
+        transferText(record, "h3", item.medication);
+        transferText(record, "span", "Demo status: " + transferStatusLabels[item.task.status], "rx-status");
+        transferText(record, "p", demoPharmacies.get(item.source) + " → " + demoPharmacies.get(item.target));
+        transferText(record, "p", "Request ID: " + item.task.id, "muted");
+        transferText(record, "p", "Actual pharmacy, validity and remaining dispensing authorization are not verified by this app.", "muted");
+
+        var checks = [];
+        if (item.task.status === "received") {
+          var fieldset = document.createElement("fieldset");
+          fieldset.className = "transfer-checks";
+          record.appendChild(fieldset);
+          transferText(fieldset, "legend", "Fictional pharmacist review (training only)");
+          [
+            "Assume the source, destination, original prescription and prescriber have been verified.",
+            "Assume prescription validity and remaining dispensing authorization have been verified.",
+            "Assume relevant transfer requirements and duplicate-transfer checks have been satisfied."
+          ].forEach(function (labelText) {
+            var label = document.createElement("label");
+            var check = document.createElement("input");
+            check.type = "checkbox";
+            label.appendChild(check);
+            label.appendChild(document.createTextNode(labelText));
+            fieldset.appendChild(label);
+            checks.push(check);
+          });
+        }
+
+        var actions = document.createElement("div");
+        actions.className = "transfer-actions";
+        record.appendChild(actions);
+        function action(label, next, secondary) {
+          appendTransferButton(actions, label, function () {
+            try {
+              transitionDemoTransfer(item.task.id, next, checks.map(function (check) { return check.checked; }));
+              setTransferMessage("Simulation updated: " + transferStatusLabels[next] + ". No pharmacy was contacted.");
+              renderDemoTransfers();
+              if (summary) showPrescriptions(summary.medications);
+            } catch (error) { setTransferMessage(error.message); }
+          }, secondary);
+        }
+        if (item.task.status === "requested") action("Simulate receiving pharmacy receipt", "received");
+        if (item.task.status === "received") {
+          action("Simulate acceptance", "accepted");
+          action("Simulate rejection", "rejected", true);
+        }
+        if (item.task.status === "accepted") action("Simulate transfer processing", "in-progress");
+        if (item.task.status === "in-progress") action("Simulate completion", "completed");
+        if (!terminalTransferStatuses.has(item.task.status)) action("Cancel demo request", "cancelled", true);
+
+        var detail = document.createElement("details");
+        record.appendChild(detail);
+        transferText(detail, "summary", "FHIR R4 Task example and session history");
+        transferText(detail, "pre", JSON.stringify(item.task, null, 2));
+        var history = document.createElement("ul");
+        detail.appendChild(history);
+        item.history.forEach(function (event) {
+          transferText(history, "li", transferStatusLabels[event.status] + " · " + new Date(event.at).toLocaleString());
+        });
+      });
+    }
+
+    document.getElementById("transfer-submit").addEventListener("click", function () {
+      try {
+        createDemoTransfer(selectedTransferRxId,
+          document.getElementById("transfer-from").value, document.getElementById("transfer-to").value);
+        closeDemoTransferForm();
+        setTransferMessage("Simulated request created. No pharmacy was contacted.");
+        renderDemoTransfers();
+        if (summary) showPrescriptions(summary.medications);
+      } catch (error) { setTransferMessage(error.message); }
+    });
+    document.getElementById("transfer-close").addEventListener("click", function () {
+      closeDemoTransferForm();
+      setTransferMessage("Demo draft cancelled.");
+    });
 
     FHIR.oauth2.ready()
       .then(loadSummary)
@@ -504,6 +867,8 @@ document.getElementById("rx-search")
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
+      demoTransfers.length = 0;
+      closeDemoTransferForm();
       sessionStorage.clear();
       location.href = "./";
     });
@@ -765,6 +1130,7 @@ function search(client, type, patientId) {
       ].join(" · ");
       fillList("problems", data.problems, function (item) { return codeText(item.code); });
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
+      renderDemoTransfers();
       showPrescriptions(data.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
@@ -987,6 +1353,22 @@ function addSectionHeading(label) {
       card.appendChild(sourceLine);
     }
     addField("Transfer screening", screenTransfer(rx, classification).reason);
+
+    addSectionHeading("Prescription Transfer — Demo");
+    var transferBlock = demoRequestBlock(rx);
+    var existingRequest = demoTransfers.find(function (item) {
+      return item.rxId === rx.id && !["rejected", "cancelled"].includes(item.task.status);
+    });
+    if (existingRequest) {
+      addField("Demo transfer status", transferStatusLabels[existingRequest.task.status]);
+    }
+    if (transferBlock) addField("Request availability", transferBlock);
+    else if (existingRequest) addField("Request availability", "A simulated request already exists for this prescription.");
+    else addField("Request availability", "Simulation available — real eligibility and dispensing authorization not verified.");
+    var requestButton = appendTransferButton(card, "Request demo transfer", function () {
+      openDemoTransferForm(rx);
+    }, false);
+    requestButton.disabled = Boolean(transferBlock || existingRequest);
 
     container.appendChild(wrapper);
   });

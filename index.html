@@ -219,8 +219,10 @@ function showPrescriptions(items) {
       return (instruction.doseAndRate || []).map(function (d) {
         var q = d.doseQuantity;
         return q && q.value != null
-          ? q.value + " " + (q.unit || q.code || "")
-          : "";
+    ? q.value + " " +
+    (q.unit || q.code || "(unit not recorded)")
+     : "";
+        
       });
     }).filter(Boolean);
 
@@ -254,9 +256,17 @@ function showPrescriptions(items) {
     addField("Authorized refills",
       dispense.numberOfRepeatsAllowed);
 
-    addField("Prescription status", rx.status);
-    addField("Prescription date", rx.authoredOn);
-
+    addField("Prescription status",
+  rx.status
+    ? rx.status.charAt(0).toUpperCase() +
+      rx.status.slice(1)
+    : null
+    );    
+    addField("Prescription date",
+  rx.authoredOn
+    ? rx.authoredOn.slice(0, 10)
+    : null
+   );
     addField("Prescribing physician",
       rx.requester && rx.requester.display);
 

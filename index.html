@@ -43,12 +43,171 @@
   margin-top: 16px;
   margin-bottom: 8px;
 }
+  
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #f1f5f9;
+  color: #1f2937;
+}
+
+.onerx-header {
+  background: #123C50;
+  color: white;
+  padding: 24px;
+  border-radius: 12px;
+}
+
+.onerx-header h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.onerx-header p {
+  margin: 6px 0 0;
+}
+
+.patient-panel {
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.patient-panel h2 {
+  color: #123C50;
+  margin-top: 0;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.stat-card {
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.stat-number {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #167B83;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.rx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  background: white;
+  padding: 16px;
+  border-radius: 10px;
+}
+
+#rx-search, #rx-filter {
+  font: inherit;
+  padding: 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: white;
+}
+
+#rx-search {
+  flex: 1;
+  min-width: 180px;
+}
+
+.rx-card {
+  background: white;
+  overflow-wrap: anywhere;
+}
+
+.rx-card summary {
+  cursor: pointer;
+  color: #123C50;
+  font-weight: 700;
+  padding: 8px 0;
+}
+
+.rx-card summary:focus-visible {
+  outline: 2px solid #167B83;
+  outline-offset: 4px;
+}
+
+.rx-details {
+  margin-top: 12px;
+}
+
+.rx-status {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin: 6px 0;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.rx-status.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rx-status.completed {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.rx-status.stopped,
+.rx-status.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 650px) {
+  body {
+    padding: 12px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rx-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #rx-search {
+    width: 100%;
+    min-width: 0;
+  }
+}
   </style>
 </head>
 <body>
   <main>
-    <h1>OneRx</h1>
-    <p>All your prescriptions. One place.</p>
+    <header class="onerx-header">
+      <h1>OneRx</h1>
+      <p>All your prescriptions. One place.</p>
+    </header>
 
     <section id="signed-out">
       <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
@@ -59,11 +218,37 @@
     </section>
 
     <section id="record" hidden>
-      <h2>Patient Information</h2>
-      <p id="identity"></p>
-      <p id="patient-phone"></p>
-      <p id="patient-address"></p>
       
+<div class="patient-panel">
+  <h2>Patient Information</h2>
+  <p id="identity"></p>
+  <p id="patient-phone"></p>
+  <p id="patient-address"></p>
+</div>
+
+<div class="dashboard-grid">
+
+  <div class="stat-card">
+    <span id="total-rx" class="stat-number">—</span>
+    <span class="stat-label">Total prescriptions</span>
+  </div>
+
+  <div class="stat-card">
+    <span id="active-rx" class="stat-number">—</span>
+    <span class="stat-label">Active prescriptions</span>
+  </div>
+
+  <div class="stat-card">
+    <span id="completed-rx" class="stat-number">—</span>
+    <span class="stat-label">Completed prescriptions</span>
+  </div>
+
+  <div class="stat-card">
+    <span id="other-rx" class="stat-number">—</span>
+    <span class="stat-label">Other statuses</span>
+  </div>
+
+</div>
 
       <h2>Problems</h2>
       <ul id="problems"></ul>
@@ -72,19 +257,32 @@
       
     <h2>My Prescriptions</h2>
 
-    <label for="rx-filter">Filter by prescription status:</label>
 
-    <select id="rx-filter">
-      <option value="all">All prescriptions</option>
-      <option value="active">Active</option>
-      <option value="completed">Completed</option>
-      <option value="stopped">Stopped</option>
-      <option value="on-hold">On hold</option>
-      <option value="cancelled">Cancelled</option>
-      <option value="draft">Draft</option>
-      <option value="entered-in-error">Entered in error</option>
-      <option value="unknown">Unknown</option>
-</select>
+<div class="rx-toolbar">
+
+  <label for="rx-search">Medication search:</label>
+
+  <input
+    type="search"
+    id="rx-search"
+    placeholder="Search medication name..."
+  >
+
+  <label for="rx-filter">Prescription status:</label>
+
+  <select id="rx-filter">
+    <option value="all">All prescriptions</option>
+    <option value="active">Active</option>
+    <option value="completed">Completed</option>
+    <option value="stopped">Stopped</option>
+    <option value="on-hold">On hold</option>
+    <option value="cancelled">Cancelled</option>
+    <option value="draft">Draft</option>
+    <option value="entered-in-error">Entered in error</option>
+    <option value="unknown">Unknown</option>
+  </select>
+
+</div>
 
 <p id="rx-count"></p>
 
@@ -114,6 +312,13 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    
+document.getElementById("rx-search")
+  .addEventListener("input", function () {
+    if (summary) {
+      showPrescriptions(summary.medications);
+    }
+  });
     document.getElementById("rx-filter")
   .addEventListener("change", function () {
     if (summary) {
@@ -400,32 +605,89 @@ function showPrescriptions(items) {
   var container = document.getElementById("medications");
   container.textContent = "";
 
-  var selectedStatus =
-    document.getElementById("rx-filter").value;
+  
+var total = items.length;
 
-  var filteredItems = items.filter(function (rx) {
-    return selectedStatus === "all" ||
-      rx.status === selectedStatus;
-  });
+var active = items.filter(function (rx) {
+  return rx.status === "active";
+}).length;
 
+var completed = items.filter(function (rx) {
+  return rx.status === "completed";
+}).length;
+
+document.getElementById("total-rx")
+  .textContent = total;
+
+document.getElementById("active-rx")
+  .textContent = active;
+
+document.getElementById("completed-rx")
+  .textContent = completed;
+
+document.getElementById("other-rx")
+  .textContent = total - active - completed;
+
+var selectedStatus =
+  document.getElementById("rx-filter").value;
+
+var searchTerm =
+  document.getElementById("rx-search")
+    .value.trim().toLowerCase();
+
+var filteredItems = items.filter(function (rx) {
+
+  var matchesStatus =
+    selectedStatus === "all" ||
+    rx.status === selectedStatus;
+
+  var matchesSearch =
+    String(medicationName(rx) || "")
+      .toLowerCase()
+      .includes(searchTerm);
+
+  return matchesStatus && matchesSearch;
+});
   document.getElementById("rx-count").textContent =
     "Showing " + filteredItems.length +
     " of " + items.length + " prescriptions";
 
   if (!filteredItems.length) {
     container.textContent = items.length
-      ? "No prescriptions match the selected status."
+      ? "No prescriptions match your search or status filter."
       : "No prescription records available.";
     return;
   }
 
-  filteredItems.forEach(function (rx) {
-    var card = document.createElement("div");
-    card.className = "rx-card";
+  
+filteredItems.forEach(function (rx) {
 
-    var heading = document.createElement("h3");
-    heading.textContent = medicationName(rx);
-    card.appendChild(heading);
+  var wrapper = document.createElement("details");
+  wrapper.className = "rx-card";
+
+  var heading = document.createElement("summary");
+
+  heading.textContent =
+    medicationName(rx) || "Medication not recorded";
+
+  wrapper.appendChild(heading);
+
+  var statusLabel = document.createElement("span");
+
+  var status = rx.status || "unknown";
+
+  statusLabel.className = "rx-status " + status;
+
+  statusLabel.textContent =
+    status.charAt(0).toUpperCase() +
+    status.slice(1);
+
+  wrapper.appendChild(statusLabel);
+
+  var card = document.createElement("div");
+  card.className = "rx-details";
+
+  wrapper.appendChild(card);
 
     var instructions = rx.dosageInstruction || [];
     var dispense = rx.dispenseRequest || {};
@@ -519,7 +781,7 @@ function addSectionHeading(label) {
 
     addField("Controlled medication", "Unknown");
 
-    container.appendChild(card);
+    container.appendChild(wrapper);
   });
 }
 

@@ -32,8 +32,11 @@
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
+      <h2>Patient Information</h2>
       <p id="identity"></p>
+      <p id="patient-phone"></p>
+      <p id="patient-address"></p>
+      
 
       <h2>Problems</h2>
       <ul id="problems"></ul>
@@ -120,6 +123,25 @@
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
       var patient = data.patient;
+      var phone = (patient.telecom || []).find(function (t) {
+      return t.system === "phone" && t.value;
+    });
+
+    document.getElementById("patient-phone").textContent =
+    "Telephone: " + (phone ? phone.value : "Not recorded");
+
+    var address = (patient.address || [])[0];
+
+    document.getElementById("patient-address").textContent =
+    "Address: " + (address
+    ? address.text || [
+        ...(address.line || []),
+        address.city,
+        address.state,
+        address.postalCode,
+        address.country
+      ].filter(Boolean).join(", ") || "Not recorded"
+    : "Not recorded");
       document.getElementById("identity").textContent = [
         formatName(patient),
         patient.gender || "gender not recorded",
